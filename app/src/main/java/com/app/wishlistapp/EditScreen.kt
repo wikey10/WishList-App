@@ -16,8 +16,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,14 +33,37 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.app.wishlistapp.data.Wish
+import kotlinx.coroutines.launch
 
 @Composable
 fun EditScreenView(
-    id:Long=0L,
+    id:Long,
     navController: NavController,
     wishViewModel: WishViewModel = viewModel()
     ){
+
+    val snackMsg = remember {
+        mutableStateOf("")
+    }
+
+    val scope = rememberCoroutineScope()
+
+    val scaffoldState = remember { SnackbarHostState() }
+
+    if(id!=0L) {
+        val wish = wishViewModel.getWishByID(id).collectAsState(initial = Wish(id=0L, title = "", description = ""))
+      wishViewModel.wishTitleState = wish.value.title
+      wishViewModel.wishDescriptionState = wish.value.description
+    }
+    else{
+        wishViewModel.wishTitleState =""
+        wishViewModel.wishDescriptionState = ""
+    }
     Scaffold(
+        snackbarHost = {
+            SnackbarHost(hostState = scaffoldState)
+        },
         topBar = {
             AppBarView(
                 onBackNavClicked = {
@@ -43,8 +72,7 @@ fun EditScreenView(
                 title = if(id!=0L)  stringResource(R.string.update_wish) else stringResource(R.string.add_wish),
 
             )
-        }
-
+        },
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues = it).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -73,9 +101,31 @@ fun EditScreenView(
                 ),
                 onClick = {
                 if(wishViewModel.wishTitleState.isNotEmpty() && wishViewModel.wishDescriptionState.isNotEmpty()){
+                    if(id!=0L){
+                        wishViewModel.updateWish(Wish(
+                            id = id,
+                            title = wishViewModel.wishTitleState.trim(),
+                            description = wishViewModel.wishDescriptionState.trim()
 
+                        ))
+                        snackMsg.value="Wish has been Updated"
+                    }
+                    else{
+                        wishViewModel.addWish(Wish(
+                            title = wishViewModel.wishTitleState.trim(),
+                            description = wishViewModel.wishDescriptionState.trim()
+
+                        ))
+                        snackMsg.value="Wish has been created"
+                    }
                 }
-                else{}
+                else{
+                    snackMsg.value = "Enter field values to create a Wish"
+                }
+                    scope.launch {
+                        scaffoldState.showSnackbar(snackMsg.value)
+                        navController.navigateUp()
+                    }
             }) {
                 if(id==0L){
                     Text("Add Wish")
